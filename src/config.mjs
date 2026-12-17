@@ -176,6 +176,10 @@ function resolveBuiltin(name, text) {
 
 	let baseURL = preset.baseURL;
 	let format = preset.format;
+	if (name === "openai" && model === "gpt-6.2-sol") {
+		format = "responses";
+		body.reasoning = { effort: "low" };
+	}
 	if (name === "relay") {
 		baseURL = normalizeRelayURL(text("RelayURL"));
 		if (!baseURL) return failed("中转地址（RelayURL）没填，或不是以 http:// 或 https:// 开头。");

@@ -60,6 +60,7 @@ test("route：入口、面板页（带令牌）、接口（带操作名）、其
 		[`${ORIGIN}/`, { kind: "missing" }],
 		["http://oauth2-open.qianwen.com/siri-llm/", { kind: "missing" }],
 		["", { kind: "missing" }],
+		["https://example.org/siri-llm/", { kind: "missing" }],
 		["not a url", { kind: "missing" }],
 	];
 	for (const [url, expected] of cases) assert.deepEqual(route(url), expected, url);
@@ -180,6 +181,7 @@ test("接口：不是 POST 一律 405；不是同站发起的（别的网页）4
 		const response = await call(`${PANEL_PATH}api/state`, { method, headers: { "x-siri-token": token } });
 		assert.equal(response.status, 405, method);
 	}
+	assert.equal((await post(token, "state", {}, { headers: { Origin: "https://example.org" } })).status, 403);
 	for (const site of ["cross-site", "same-site", "none", "weird"]) {
 		const response = await post(token, "save", { set: { GrokModel: "evil" } }, { headers: { "sec-fetch-site": site } });
 		assert.equal(response.status, 403, site);
@@ -259,8 +261,9 @@ test("出错时也一定有响应：入口里存储失败 → 500 提示页；�
 		breakWrite("SiriLLMPanelToken");
 		const entry = await call(ENTRY_PATH);
 		assert.equal(entry.status, 500);
-		assert.match(entry.body, /面板出错了：写不进去/);
-		assert.equal(entry.headers["Content-Type"], "text/html; charset=utf-8");
+		assert.match(entry.body, /面板出错了/);
+		assert.doesNotMatch(entry.body, /写不进去/);
+		assert.equal(entry.headers["Content-Type"], "text/plain; charset=utf-8");
 		assert.equal(entry.headers.Location, undefined, "令牌都没发成，不会跳转");
 	} finally {
 		globalThis.$persistentStore.write = write;
@@ -272,7 +275,8 @@ test("出错时也一定有响应：入口里存储失败 → 500 提示页；�
 		breakWrite("SiriLLMSettings");
 		const response = await post(token, "save", { set: { Timeout: "70" } });
 		assert.equal(response.status, 500);
-		assert.deepEqual(JSON.parse(response.body), { ok: false, error: "面板出错了：写不进去" });
+		assert.equal(JSON.parse(response.body).ok, false);
+		assert.doesNotMatch(response.body, /写不进去/);
 	} finally {
 		globalThis.$persistentStore.write = write;
 	}

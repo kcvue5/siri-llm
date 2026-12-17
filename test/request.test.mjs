@@ -121,8 +121,8 @@ test("看图：deepseek-flash 和 Gemini 收到图片，deepseek-v4-pro 收到�
 	assert.deepEqual(up.requests[2].body.messages[1].content[0], image);
 });
 
-test("GPT：默认的 gpt-6-luna 带 reasoning_effort none 和画图工具；换成 gpt-6.2-sol 就不带 none", async t => {
-	const up = await startUpstream((_, res) => reply(res, openaiReply("ok")));
+test("GPT：默认的 gpt-6-luna 带 reasoning_effort none 和画图工具；换成 gpt-6.2-sol 用 Responses 和 low", async t => {
+	const up = await startUpstream((req, res) => reply(res, req.url === "/v1/responses" ? responsesText("ok") : openaiReply("ok")));
 	t.after(() => up.close());
 	surge.reset();
 	surge.route = url => url.replace("https://api.openai.com", up.url);
@@ -132,7 +132,9 @@ test("GPT：默认的 gpt-6-luna 带 reasoning_effort none 和画图工具；换
 	assert.deepEqual([up.requests[0].body.model, up.requests[0].body.reasoning_effort, up.requests[0].body.tools?.length], ["gpt-6-luna", "none", 1]);
 
 	await trigger({ args: { ...args, OpenAIModel: "gpt-6.2-sol" } });
-	assert.deepEqual([up.requests[1].body.model, up.requests[1].body.reasoning_effort], ["gpt-6.2-sol", undefined]);
+	const { url, body } = up.requests[1];
+	assert.equal(url, "/v1/responses");
+	assert.deepEqual([body.model, body.reasoning, body.store, body.reasoning_effort], ["gpt-6.2-sol", { effort: "low" }, false, undefined]);
 });
 
 test("配置没填好：不发请求，把原因分行显示在 Siri 里，并记为失败", async () => {

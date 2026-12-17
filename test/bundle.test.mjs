@@ -25,6 +25,7 @@ function runBundle(file, { surge, logs = [], argument, body, url = "https://prod
 	surge.done.length = 0;
 	const sandbox = {
 		...surge.globals,
+		crypto: globalThis.crypto,
 		console: { log: (...args) => logs.push(args.join(" ")) },
 		setTimeout,
 		clearTimeout,

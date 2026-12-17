@@ -13,7 +13,7 @@ test("randomToken：默认 32 个十六进制字符，每次都不同", () => {
 	assert.match(randomToken(4), /^[0-9a-f]{8}$/);
 });
 
-test("randomToken：优先用系统的安全随机数；环境里没有时退回 Math.random，仍然是合规的令牌", () => {
+test("randomToken：没有安全随机数时拒绝签发", () => {
 	const calls = [];
 	const source = {
 		getRandomValues: array => {
@@ -23,8 +23,8 @@ test("randomToken：优先用系统的安全随机数；环境里没有时退回
 	};
 	assert.equal(randomToken(3, source), "ababab");
 	assert.deepEqual(calls, [3]);
-	assert.match(randomToken(16, {}), /^[0-9a-f]{32}$/);
-	assert.match(randomToken(16, null), /^[0-9a-f]{32}$/);
+	assert.throws(() => randomToken(16, {}), /安全随机数/);
+	assert.throws(() => randomToken(16, null), /安全随机数/);
 	assert.match(randomToken(16, undefined), /^[0-9a-f]{32}$/);
 });
 

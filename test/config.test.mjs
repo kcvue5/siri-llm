@@ -108,7 +108,7 @@ test("resolveConfig：预设里固定带的请求参数（Grok 降推理强度�
 	assert.deepEqual(pick("deepseek", "DeepSeekKey"), { thinking: { type: "disabled" } });
 	assert.deepEqual(pick("deepseek", "DeepSeekKey", "deepseek-v4-pro"), { thinking: { type: "disabled" } });
 	assert.deepEqual(pick("openai", "OpenAIKey"), { reasoning_effort: "none" });
-	assert.equal(pick("openai", "OpenAIKey", "gpt-6.2-sol"), undefined, "gpt-6.2-sol 拒收 none");
+	assert.deepEqual(pick("openai", "OpenAIKey", "gpt-6.2-sol"), { reasoning: { effort: "low" } });
 	const low = { reasoning_effort: "low" };
 	assert.deepEqual([pick("grok", "GrokKey"), pick("grok", "GrokKey", "grok-4.3"), pick("grok", "GrokKey", "grok-4.5")], [low, low, low]);
 	for (const model of ["grok-4.20-0309-non-reasoning", "grok-4.20-0309-reasoning", "grok-3", "grok-4.70"]) assert.equal(pick("grok", "GrokKey", model), undefined, model);

@@ -10,14 +10,13 @@ import { pageHeaders, renderNoticePage, renderPanelPage } from "./web-page.mjs";
 const TOKEN_HEADER = "x-siri-token";
 const EXPIRED = ["回到 iOS 设置，点千问的「反馈与申诉」。", "会重新打开设置面板。"];
 
-const reasonOf = error => error?.message ?? String(error);
-
 /**
  * 看请求落在哪个地址上。
  * @param {string} url 请求地址
  * @returns {{kind:"entry"|"page"|"api"|"missing",token?:string,action?:string}} entry 是「反馈与申诉」页面；page 是面板页面（token 是地址里带的令牌）；api 是面板接口（action 是操作名）
  */
 export function route(url) {
+	if (!url.startsWith(`https://${OAUTH_HOST}/`)) return { kind: "missing" };
 	const match = /^https:\/\/[^/?#]+(\/[^?#]*)(?:\?([^#]*))?/.exec(url);
 	if (!match) return { kind: "missing" };
 	const [, path, query = ""] = match;
@@ -64,7 +63,8 @@ async function api(request, action) {
 	if (request.method !== "POST") return json(405, { ok: false, error: "只支持 POST。" });
 	// 浏览器会标明请求从哪里发起；不是面板自己发的（比如别的网页），一律拒绝
 	const site = headerOf(request.headers, "sec-fetch-site");
-	if (site && site !== "same-origin") return json(403, { ok: false, error: "不允许从别的网页调用。" });
+	const origin = headerOf(request.headers, "origin");
+	if ((origin && origin !== `https://${OAUTH_HOST}`) || (site && site !== "same-origin")) return json(403, { ok: false, error: "不允许从别的网页调用。" });
 	if (!checkToken(headerOf(request.headers, TOKEN_HEADER))) return json(401, { ok: false, error: "链接已过期，请回到设置里重新打开。" });
 	try {
 		return json(200, await handleApi(action, request.body));
@@ -90,10 +90,9 @@ export async function run() {
 		if (target.kind === "page") return complete(panel(target.token));
 		if (target.kind === "api") return complete(await api(request, target.action));
 		complete(respond(404, { "Content-Type": "text/plain; charset=utf-8" }, "Not Found"));
-	} catch (error) {
-		log.error(reasonOf(error));
-		const message = `面板出错了：${reasonOf(error)}`;
-		const nonce = newNonce();
-		complete(target.kind === "api" ? json(500, { ok: false, error: message }) : html(500, nonce, renderNoticePage({ heading: "出错了", lines: [message], nonce })));
+	} catch {
+		const message = "面板出错了，请检查脚本环境是否支持安全随机数以及本地存储。";
+		log.error(message);
+		complete(target.kind === "api" ? json(500, { ok: false, error: message }) : respond(500, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }, message));
 	}
 }

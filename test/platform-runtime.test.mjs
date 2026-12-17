@@ -24,7 +24,7 @@ const toolCall = args => ({ choices: [{ message: { content: null, tool_calls: [{
 /** 在沙盒里跑一个打包文件，返回 $done 收到的参数 */
 function run(env, file, { argument, body, url = SIRI_URL, headers = {}, method = "POST", trigger } = {}) {
 	env.done.length = 0;
-	const sandbox = { ...env.globals, console: { log() {} }, $argument: argument, $trigger: trigger, $request: { url, method, headers, body } };
+	const sandbox = { crypto: globalThis.crypto, ...env.globals, console: { log() {} }, $argument: argument, $trigger: trigger, $request: { url, method, headers, body } };
 	vm.createContext(sandbox);
 	vm.runInContext(code[file], sandbox, { filename: file });
 	return env.waitDone();
@@ -350,4 +350,12 @@ test("画图成功后图片放得进 Loon / Stash / Shadowrocket 的存储（超
 			assert.ok(Buffer.from(served.response.body).equals(Buffer.from(png)));
 		}
 	}
+});
+
+test("Shadowrocket 缺少 Web Crypto 时拒绝签发令牌且不跳转", async () => {
+	const env = createShadowrocket();
+	env.globals.crypto = undefined;
+	const { response } = await run(env, "SiriLLM.web.js", { url: `https://${OAUTH_HOST}${ENTRY_PATH}`, method: "GET" });
+	assert.equal(response.headers.Location, undefined);
+	assert.match(response.body, /安全随机数/);
 });
